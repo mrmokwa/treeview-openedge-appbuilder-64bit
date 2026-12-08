@@ -36,7 +36,7 @@ The installer screens follow the Windows display language: Portuguese on Portugu
 Silent install:
 
 ```bat
-msiexec /i TreeViewAB64-OE12.8-2.1.1.msi /qn PROGRESSDIR="C:\DLC128"
+msiexec /i TreeViewAB64-OE12.8-2.1.2.msi /qn PROGRESSDIR="C:\DLC128"
 ```
 
 What the installation does:
@@ -76,7 +76,7 @@ oe12.8/                    code for OpenEdge 12.8
   rcode/adeuib/*.r         r-code compiled on 12.8.12 (goes into the MSI)
   install-manual.bat       installer without MSI
 installer/                 MSI builder (wixl, runs on Linux)
-  build.py                 builds the MSI for one version: --oe 12.8 --version 2.1.1
+  build.py                 builds the MSI for one version: --oe 12.8 --version 2.1.2
   treeview.wxs.in          MSI template
   ui.js                    custom actions (JScript) that run the screens
   ps/setup.ps1             wizard screens (PowerShell + WinForms)
@@ -92,8 +92,8 @@ tools/fetch-ade-source.sh  downloads the AppBuilder source of a version
 On Linux with `wixl` (Debian/Ubuntu: `apt install wixl msitools`) and Python 3:
 
 ```sh
-python3 -I installer/build.py --oe 12.8 --version 2.1.1
-# -> build/TreeViewAB64-OE12.8-2.1.1.msi
+python3 -I installer/build.py --oe 12.8 --version 2.1.2
+# -> build/TreeViewAB64-OE12.8-2.1.2.msi
 ```
 
 The MSI uses the r-code already in `oe12.8/rcode`. If you change the source, recompile it on Windows with the same OpenEdge version:

@@ -506,6 +506,10 @@ ELSE DO:
   END. 
 END. /* not ide */
 
+/* TreeView: fit the outline to the window size saved in the file. */
+IF PROCESS-ARCHITECTURE = 64 AND NOT OEIDEIsRunning AND VALID-HANDLE(h_TreeProc) THEN
+  RUN winResize IN h_TreeProc (_h_win) NO-ERROR.
+
 /* Realize the window and synchronize remaining attributes                   */
 ASSIGN _h_win:HIDDEN         = TRUE
        _h_win:SENSITIVE      = TRUE
