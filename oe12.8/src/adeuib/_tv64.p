@@ -59,6 +59,8 @@ DEFINE VARIABLE gcSkipEvt   AS CHARACTER NO-UNDO.
 DEFINE VARIABLE gcRenOld    AS CHARACTER NO-UNDO.
 DEFINE VARIABLE gcRenNew    AS CHARACTER NO-UNDO.
 DEFINE VARIABLE gcRenSec    AS CHARACTER NO-UNDO.
+/* What the list was built from, to skip needless rebuilds. */
+DEFINE VARIABLE gcLastSig   AS LONGCHAR  NO-UNDO.
 
 ON CLOSE OF THIS-PROCEDURE
     RUN destroyObject.
@@ -98,6 +100,7 @@ FUNCTION setUseOCX RETURNS LOGICAL (INPUT pl AS LOGICAL):
 END FUNCTION.
 
 FUNCTION MinBrowseHeight RETURNS INTEGER () FORWARD.
+FUNCTION NodeSignature RETURNS LONGCHAR () FORWARD.
 
 /* ===================================================================== */
 /*  Main entry points                                                     */
@@ -458,6 +461,7 @@ PROCEDURE buildNodes PRIVATE:
     DEFINE VARIABLE lHdrSel  AS LOGICAL   NO-UNDO.
     DEFINE VARIABLE cSelGrp  AS CHARACTER NO-UNDO.
     DEFINE VARIABLE rWin     AS RECID     NO-UNDO.
+    DEFINE VARIABLE iFocRow  AS INTEGER   NO-UNDO.
 
     DEFINE BUFFER bP FOR _P.
 
@@ -472,7 +476,12 @@ PROCEDURE buildNodes PRIVATE:
                    cSelEvt = ttNode.cEvent
                    lHdrSel = ttNode.lHeader
                    cSelGrp = ttNode.cGroup.
+        /* Line of the viewport where the selected row is, so it stays
+           in the same place (otherwise it jumps to the top). */
+        iFocRow = ghBrowse:FOCUSED-ROW NO-ERROR.
     END.
+
+    gcLastSig = NodeSignature().
 
     ghQuery:QUERY-CLOSE() NO-ERROR.
     EMPTY TEMP-TABLE ttNode.
@@ -507,8 +516,12 @@ PROCEDURE buildNodes PRIVATE:
         ELSE
             FIND FIRST ttNode WHERE ttNode.cSection = cSelSec
                                 AND ttNode.cEvent   = cSelEvt NO-ERROR.
-        IF AVAILABLE ttNode THEN
+        IF AVAILABLE ttNode THEN DO:
+            IF iFocRow <> ? AND iFocRow > 0 THEN
+                ghBrowse:SET-REPOSITIONED-ROW(iFocRow, "ALWAYS":U) NO-ERROR.
             ghQuery:REPOSITION-TO-ROWID(ROWID(ttNode)) NO-ERROR.
+            ghBrowse:SELECT-FOCUSED-ROW() NO-ERROR.
+        END.
     END.
 
     glBuilding = FALSE.
@@ -626,9 +639,31 @@ PROCEDURE onRowDisplay:
 END PROCEDURE.
 
 PROCEDURE onBrowseEntry:
-    /* When returning to the window, reflect changes made in the Section Editor. */
+    /* When returning to the window, reflect changes made in the Section
+       Editor, only if something changed (a rebuild loses the scroll). */
+    IF NodeSignature() = gcLastSig THEN RETURN.
     RUN buildNodes.
 END PROCEDURE.
+
+FUNCTION NodeSignature RETURNS LONGCHAR ():
+    /* Everything the list depends on: sections of the file, filter,
+       open groups and pending rename/delete. */
+    DEFINE VARIABLE cSig AS LONGCHAR  NO-UNDO.
+    DEFINE BUFFER bP   FOR _P.
+    DEFINE BUFFER bTrg FOR _TRG.
+
+    FIND bP WHERE RECID(bP) = gpRecid NO-ERROR.
+    IF NOT AVAILABLE bP THEN RETURN "":U.
+    cSig = (IF VALID-HANDLE(ghFilter) THEN TRIM(ghFilter:SCREEN-VALUE) ELSE "":U)
+         + "|":U + STRING(glProcOpen) + STRING(glFuncOpen)
+         + "|":U + gcSkipSec + gcSkipEvt + "|":U + gcRenSec + gcRenOld + gcRenNew.
+    FOR EACH bTrg WHERE bTrg._wRECID = bP._u-recid
+                    AND bTrg._STATUS <> "DELETED":U:
+        IF LOOKUP(bTrg._tSECTION, "_CUSTOM,_PROCEDURE,_FUNCTION":U) = 0 THEN NEXT.
+        cSig = cSig + "|":U + bTrg._tSECTION + ":":U + bTrg._tEVENT.
+    END.
+    RETURN cSig.
+END FUNCTION.
 
 PROCEDURE onFilterChanged:
     RUN buildNodes.
