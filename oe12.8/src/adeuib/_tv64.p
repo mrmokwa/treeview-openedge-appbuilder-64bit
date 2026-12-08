@@ -97,6 +97,8 @@ FUNCTION setUseOCX RETURNS LOGICAL (INPUT pl AS LOGICAL):
     RETURN FALSE.
 END FUNCTION.
 
+FUNCTION MinBrowseHeight RETURNS INTEGER () FORWARD.
+
 /* ===================================================================== */
 /*  Main entry points                                                     */
 /* ===================================================================== */
@@ -293,7 +295,7 @@ PROCEDURE createWindow PRIVATE:
                X          = 0
                Y          = 0
                WIDTH-P    = 160
-               HEIGHT-P   = 100
+               HEIGHT-P   = 300
                BOX        = FALSE
                SCROLLABLE = FALSE
                THREE-D    = TRUE.
@@ -337,7 +339,7 @@ PROCEDURE createWindow PRIVATE:
                X                = 0
                Y                = 28
                WIDTH-P          = 150
-               HEIGHT-P         = 60
+               HEIGHT-P         = 200
                SEPARATORS       = FALSE
                ROW-MARKERS      = FALSE
                READ-ONLY        = TRUE
@@ -367,17 +369,28 @@ PROCEDURE createWindow PRIVATE:
 END PROCEDURE.
 
 PROCEDURE layoutWidgets PRIVATE:
-    DEFINE VARIABLE iW AS INTEGER NO-UNDO.
-    DEFINE VARIABLE iH AS INTEGER NO-UNDO.
+    DEFINE VARIABLE iW    AS INTEGER NO-UNDO.
+    DEFINE VARIABLE iH    AS INTEGER NO-UNDO.
+    DEFINE VARIABLE iMinB AS INTEGER NO-UNDO.
 
     IF NOT VALID-HANDLE(ghWin) OR NOT VALID-HANDLE(ghFrame) THEN RETURN.
 
+    /* A browse must always show at least 2 rows (error 6422), and the
+       row height depends on the font and the Windows scaling, so the
+       minimum height is computed: header + 3 rows + borders. */
+    iMinB = MinBrowseHeight().
+
+    /* Do not let the window get smaller than that. */
+    ASSIGN ghWin:MIN-WIDTH-P  = 150
+           ghWin:MIN-HEIGHT-P = ghBrowse:Y + iMinB
+           NO-ERROR.
+
     ASSIGN iW = ghWin:WIDTH-P
            iH = ghWin:HEIGHT-P.
-    IF iW < 150 OR iH < 80 THEN RETURN.   /* window too small */
+    IF iW < 150 OR iH - ghBrowse:Y < iMinB THEN RETURN.   /* window too small */
 
     /* Shrink the children first so the frame always fits the window. */
-    ASSIGN ghBrowse:HEIGHT-P = 40
+    ASSIGN ghBrowse:HEIGHT-P = iMinB
            ghBrowse:WIDTH-P  = 100
            ghFilter:WIDTH-P  = 60
            NO-ERROR.
@@ -390,12 +403,20 @@ PROCEDURE layoutWidgets PRIVATE:
 
     ASSIGN ghFilter:WIDTH-P  = iW - ghFilter:X - 4
            ghBrowse:WIDTH-P  = iW
-           ghBrowse:HEIGHT-P = iH - ghBrowse:Y
+           ghBrowse:HEIGHT-P = MAX(iH - ghBrowse:Y, iMinB)
            NO-ERROR.
 
     IF VALID-HANDLE(ghCol) THEN
         ASSIGN ghCol:WIDTH-P = MAX(iW - 24, 40) NO-ERROR.
 END PROCEDURE.
+
+FUNCTION MinBrowseHeight RETURNS INTEGER ():
+    DEFINE VARIABLE iRow AS INTEGER NO-UNDO.
+    iRow = ghBrowse:ROW-HEIGHT-P NO-ERROR.
+    IF iRow = ? OR iRow < 10 THEN iRow = 24.
+    /* header is about one row; 3 rows + header + borders */
+    RETURN iRow * 4 + 12.
+END FUNCTION.
 
 PROCEDURE onWindowResized:
     /* Keep the standard AppBuilder behavior (_rszwind.p updates _L)
