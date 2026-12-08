@@ -1,0 +1,17 @@
+TERMOS DE LICENÇA - TreeView para AppBuilder 64-bit
+
+Licença de uso gratuito para todos
+
+1. Uso gratuito. Este software é gratuito para qualquer pessoa ou empresa. Você pode instalar, usar, copiar e distribuir, para fins pessoais ou comerciais, sem pagar nada e sem pedir autorização.
+
+2. Modificações. O código-fonte acompanha o produto (pasta src na pasta de instalação). Você pode modificá-lo e distribuir versões modificadas, desde que mantenha estes termos e os avisos de licença.
+
+3. Código de terceiros. O programa adeuib/_rdwind.p e os includes do AppBuilder usados na compilação são derivados do código-fonte do AppBuilder publicado pela Progress Software Corporation em github.com/progress/ADE, sob a Licença Apache, versão 2.0. Esses arquivos continuam sob aquela licença, cuja cópia está em LICENSE-Apache-2.0.txt na pasta de instalação. O arquivo _rdwind.p foi modificado para abrir a árvore de procedimentos no AppBuilder 64-bit.
+
+4. Marcas. Progress, OpenEdge e AppBuilder são marcas da Progress Software Corporation. Este software não é um produto da Progress Software Corporation, nem é endossado ou suportado por ela.
+
+5. Alteração na instalação do Progress. A instalação grava os arquivos adeuib\_rdwind.r (alterado) e adeuib\_tv64.r (novo) dentro de <pasta do Progress>\gui\adeuib.pl, depois de guardar uma cópia de segurança. A desinstalação devolve o arquivo original.
+
+6. Compatibilidade. Compatível somente com o Progress OpenEdge __OEVER__ (64-bit). Depois de instalar uma nova versão ou atualização (service pack) do Progress, o recurso pode parar de funcionar; nesse caso, desinstale e instale novamente.
+
+7. Sem garantia. O SOFTWARE É FORNECIDO "NO ESTADO EM QUE SE ENCONTRA", SEM GARANTIA DE QUALQUER TIPO, EXPRESSA OU IMPLÍCITA. EM NENHUMA HIPÓTESE OS AUTORES SERÃO RESPONSÁVEIS POR QUALQUER DANO OU PREJUÍZO DECORRENTE DO USO OU DA IMPOSSIBILIDADE DE USO DESTE SOFTWARE.

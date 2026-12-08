@@ -1,0 +1,44 @@
+--- _rdwind.orig.p	2026-12-07 20:22:21.583529835 +0000
++++ src/adeuib/_rdwind.p	2026-12-07 20:22:39.653669441 +0000
+@@ -64,6 +64,8 @@
+ DEFINE VARIABLE _Y                  AS INTEGER INITIAL ?.
+ define variable IDEIntegrated       as logical no-undo.
+ DEFINE VARIABLE cChoice             AS CHARACTER NO-UNDO.
++/* TDS: handle da janela de outline (antes era definido mais abaixo). */
++DEFINE VARIABLE h_TreeProc          AS HANDLE    NO-UNDO.
+ 
+ DEFINE BUFFER  x_U FOR _U.
+ 
+@@ -342,13 +344,31 @@
+     /* Based on user's choice we display the unable treeview message for 64-bit */
+     GET-KEY-VALUE SECTION "ProAB" KEY "Disabled_TreeView_Message" VALUE cChoice.
+ 
++    /* TDS: no 64-bit, arquivos code-only (.p/.i) usam o outline ABL nativo
++       adeuib/_tv64.p no lugar do TreeView OCX. Se der qualquer erro, o
++       h_TreeProc/_h_win ficam invalidos e cai na janela simples abaixo. */
++    if (PROCESS-ARCHITECTURE = 64 and not OEIDEIsRunning
++        and not (_P._type BEGINS "WEB":U)) THEN
++    DO:
++        ASSIGN _h_win = ?.
++        DO ON STOP UNDO, LEAVE ON ERROR UNDO, LEAVE ON ENDKEY UNDO, LEAVE:
++            RUN adeuib/_tv64.p PERSISTENT SET h_TreeProc.
++            RUN createTree IN h_TreeProc (RECID(_P)).
++            ASSIGN _h_win = DYNAMIC-FUNCTION("getWinHandle" IN h_TreeProc).
++        end.
++        IF VALID-HANDLE(h_TreeProc) AND NOT VALID-HANDLE(_h_win) THEN DO:
++            APPLY "CLOSE":U TO h_TreeProc.
++            ASSIGN h_TreeProc = ?.
++        END.
++    end.
++    else
+     if (PROCESS-ARCHITECTURE = 64 and not OEIDEIsRunning and cChoice <> "Hide")  THEN DO:
+                  RUN adeuib/_c64tv.p. 
+     end.
+     else if (PROCESS-ARCHITECTURE = 32 or OEIDEIsRunning)  THEN
+     DO ON STOP UNDO, LEAVE ON ERROR UNDO, LEAVE ON ENDKEY UNDO, LEAVE:
+ 	  /* Create Treeview design window for code-only files. */
+-	  DEFINE VAR h_TreeProc AS HANDLE NO-UNDO.
++	  /* TDS: DEFINE VAR h_TreeProc movido para o inicio do programa. */
+ 	  
+ 	  if OEIDEIsRunning then
+ 	  do:

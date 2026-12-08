@@ -1,0 +1,40 @@
+TreeView para AppBuilder 64-bit - versao __PRODVER__ - para Progress OpenEdge __OEVER__ (64-bit)
+
+O QUE FAZ
+No AppBuilder 64-bit, os arquivos .p e .i abrem com uma caixa cinza vazia.
+O TreeView troca essa caixa por uma arvore com Procedure Settings,
+Definitions, Main Block, Procedures e Functions, como no AppBuilder 32-bit.
+Duplo clique abre o Section Editor; o campo Filtro procura pelo nome.
+
+INSTALACAO
+O assistente mostra os termos de licenca (gratuito para todos) e pede a
+pasta do OpenEdge __OEVER__, sugerida quando encontrada (registro
+HKLM\SOFTWARE\PSC\PROGRESS\__OEVER__\Startup, variavel DLC ou C:\DLC__OEVER_NODOT__).
+Feche o AppBuilder (prowin) antes de instalar ou desinstalar.
+Instalacao silenciosa:
+  msiexec /i TreeViewAB64.msi /qn PROGRESSDIR="C:\DLC__OEVER_NODOT__"
+
+O QUE E ALTERADO NO PROGRESS
+Grava adeuib\_rdwind.r (alterado) e adeuib\_tv64.r (novo) dentro de
+<DLC>\gui\adeuib.pl. Antes guarda:
+  <DLC>\gui\adeuib.pl.treeview-backup   copia da biblioteca original
+  C:\Program Files\TreeViewAB64\original\adeuib\_rdwind.r
+A pasta escolhida fica em %ProgramData%\TreeViewAB64\dlc.txt.
+Log: %ProgramData%\TreeViewAB64\instalacao.log
+
+DESINSTALAR
+Configuracoes > Aplicativos > Aplicativos instalados > TreeView para
+AppBuilder 64-bit > Desinstalar (ou msiexec /x). Devolve o _rdwind.r
+original, tira o _tv64.r e apaga backups e pastas do programa.
+Log: %SystemRoot%\Temp\TreeViewAB64-desinstalacao.log
+
+COMPATIBILIDADE
+Somente Progress OpenEdge __OEVER__ (64-bit); o instalador recusa outras versoes.
+Depois de instalar uma nova versao ou service pack do Progress, o TreeView
+pode parar de funcionar: desinstale e instale de novo.
+
+FONTES E LICENCA
+Gratuito para todos: veja LICENCA.txt. Fontes em src\ (recompilar com
+prowin.exe -zn -p compila.p). _rdwind.p e os includes vem do AppBuilder
+__OEVER__ (github.com/progress/ADE, Licenca Apache 2.0, LICENSE-Apache-2.0.txt).
+Progress, OpenEdge e AppBuilder sao marcas da Progress Software Corporation.

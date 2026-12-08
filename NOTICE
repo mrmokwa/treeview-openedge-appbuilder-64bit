@@ -1,0 +1,14 @@
+TreeView para AppBuilder 64-bit
+
+Este projeto contém arquivos do código-fonte do AppBuilder (Progress ADE),
+publicado pela Progress Software Corporation em https://github.com/progress/ADE
+sob a Licença Apache, versão 2.0 (LICENSE-Apache-2.0.txt):
+
+  oe12.8/src/adeuib/_rdwind.p   (MODIFICADO: abre adeuib/_tv64.p no 64-bit;
+                                 veja oe12.8/_rdwind.diff)
+  oe12.8/src/adeuib/*.i         (sem alteração; necessários para compilar)
+  oe12.8/src/adecomm/*.i        (sem alteração)
+  oe12.8/rcode/adeuib/_rdwind.r (compilado a partir do _rdwind.p modificado)
+
+Progress, OpenEdge e AppBuilder são marcas da Progress Software Corporation.
+Este projeto não é afiliado à Progress Software Corporation.
