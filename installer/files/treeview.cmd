@@ -1,27 +1,32 @@
 @echo off
 rem ======================================================================
-rem  treeview.cmd - chamado pelo instalador do TreeView para AppBuilder 64-bit
-rem    treeview.cmd instalar  -> grava _rdwind.r/_tv64.r no gui\adeuib.pl
-rem    treeview.cmd remover   -> devolve o _rdwind.r original e tira _tv64.r
-rem  A pasta do Progress vem de %ProgramData%\TreeViewAB64\dlc.txt (gravado
-rem  pela tela do instalador).
-rem  Log da instalacao:    %ProgramData%\TreeViewAB64\instalacao.log
-rem  Log da desinstalacao: %SystemRoot%\Temp\TreeViewAB64-desinstalacao.log
+rem  treeview.cmd - run by the TreeView for AppBuilder 64-bit installer
+rem    treeview.cmd install ["<DLC>"] -> writes _rdwind.r/_tv64.r into gui\adeuib.pl
+rem    treeview.cmd remove  -> restores the original _rdwind.r, removes _tv64.r
+rem  The Progress folder comes from %ProgramData%\TreeViewAB64\dlc.txt
+rem  (written by the installer screen).
+rem  Install log:   %ProgramData%\TreeViewAB64\install.log
+rem  Uninstall log: %SystemRoot%\Temp\TreeViewAB64-uninstall.log
 rem ======================================================================
 setlocal EnableExtensions
 set "AB=%~dp0"
 if "%AB:~-1%"=="\" set "AB=%AB:~0,-1%"
 set "PD=%ProgramData%\TreeViewAB64"
 set "CFG=%PD%\dlc.txt"
-if /i "%~1"=="remover" (set "LOG=%SystemRoot%\Temp\TreeViewAB64-desinstalacao.log") else (
+if /i "%~1"=="remove" (set "LOG=%SystemRoot%\Temp\TreeViewAB64-uninstall.log") else (
   if not exist "%PD%" mkdir "%PD%"
-  set "LOG=%PD%\instalacao.log"
+  set "LOG=%PD%\install.log"
 )
 set "DLC="
-if exist "%CFG%" set /p DLC=<"%CFG%"
+if /i "%~1"=="install" if not "%~2"=="" (
+  set "DLC=%~2"
+  if not exist "%PD%" mkdir "%PD%"
+  > "%CFG%" echo %~2
+)
+if "%DLC%"=="" if exist "%CFG%" set /p DLC=<"%CFG%"
 if "%DLC%"=="" (
-  echo %date% %time% Nao achei %CFG% com a pasta do Progress. >> "%LOG%"
-  if /i "%~1"=="remover" goto limpa_ab
+  echo %date% %time% %CFG% with the Progress folder not found. >> "%LOG%"
+  if /i "%~1"=="remove" goto cleanup_ab
   exit /b 3
 )
 if "%DLC:~-1%"=="\" set "DLC=%DLC:~0,-1%"
@@ -33,18 +38,18 @@ exit /b %errorlevel%
 
 :main
 echo.
-echo ==== %date% %time%  acao=%~1  DLC=%DLC%
-if not exist "%LIB%"    (echo Nao achei %LIB% & exit /b 3)
-if not exist "%PROLIB%" (echo Nao achei %PROLIB% & exit /b 3)
-if /i "%~1"=="instalar" goto instalar
-if /i "%~1"=="remover"  goto remover
-echo Acao invalida.
+echo ==== %date% %time%  action=%~1  DLC=%DLC%
+if not exist "%LIB%"    (echo %LIB% not found & exit /b 3)
+if not exist "%PROLIB%" (echo %PROLIB% not found & exit /b 3)
+if /i "%~1"=="install" goto install
+if /i "%~1"=="remove"  goto remove
+echo Invalid action.
 exit /b 2
 
-:instalar
-call :instalado
+:install
+call :installed
 if "%INST%"=="0" (
-  echo Backup da biblioteca: %BAK%
+  echo Library backup: %BAK%
   copy /y "%LIB%" "%BAK%" || exit /b 4
 )
 if not exist "%AB%\original\adeuib" mkdir "%AB%\original\adeuib"
@@ -56,7 +61,7 @@ if not exist "%AB%\original\adeuib\_rdwind.r" (
   popd
 )
 if not exist "%AB%\original\adeuib\_rdwind.r" (
-  echo Nao consegui guardar o _rdwind.r original.
+  echo Could not keep the original _rdwind.r.
   exit /b 4
 )
 pushd "%AB%\rcode"
@@ -64,16 +69,16 @@ pushd "%AB%\rcode"
 if "%INST%"=="1" "%PROLIB%" "%LIB%" -delete adeuib\_tv64.r
 "%PROLIB%" "%LIB%" -add adeuib\_tv64.r
 popd
-call :instalado
-if not "%INST%"=="1" (echo Falhou ao gravar na biblioteca. & exit /b 5)
-echo Instalado.
+call :installed
+if not "%INST%"=="1" (echo Failed to write into the library. & exit /b 5)
+echo Installed.
 exit /b 0
 
-:remover
-call :instalado
+:remove
+call :installed
 if "%INST%"=="0" (
-  echo Nao estava instalado.
-  goto limpa
+  echo Was not installed.
+  goto cleanup
 )
 if exist "%AB%\original\adeuib\_rdwind.r" (
   pushd "%AB%\original"
@@ -81,22 +86,22 @@ if exist "%AB%\original\adeuib\_rdwind.r" (
   popd
   "%PROLIB%" "%LIB%" -delete adeuib\_tv64.r
 ) else (
-  if not exist "%BAK%" (echo Sem _rdwind.r original e sem backup. & exit /b 6)
-  echo Restaurando a biblioteca inteira do backup.
+  if not exist "%BAK%" (echo No original _rdwind.r and no backup. & exit /b 6)
+  echo Restoring the whole library from the backup.
   copy /y "%BAK%" "%LIB%" || exit /b 6
 )
-call :instalado
-if "%INST%"=="1" (echo Falhou ao remover da biblioteca. & exit /b 7)
-echo Removido.
-:limpa
+call :installed
+if "%INST%"=="1" (echo Failed to remove from the library. & exit /b 7)
+echo Removed.
+:cleanup
 if exist "%BAK%" del /f /q "%BAK%"
-:limpa_ab
+:cleanup_ab
 if exist "%AB%\original" rd /s /q "%AB%\original"
 if exist "%PD%" rd /s /q "%PD%"
 exit /b 0
 
-:instalado
+:installed
 set "INST=0"
 "%PROLIB%" "%LIB%" -list 2>nul | findstr /r /b /i /c:"adeuib\\_tv64\.r  *[0-9]" >nul && set "INST=1"
-echo Situacao atual: INST=%INST%
+echo Current state: INST=%INST%
 exit /b 0

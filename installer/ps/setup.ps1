@@ -1,71 +1,86 @@
-param([string]$Modo = 'instalar', [string]$Dlc = '', [int]$Silencioso = 0)
-# TreeView para AppBuilder 64-bit - telas do instalador (chamado pelo MSI).
-#   -Modo instalar  : assistente (boas-vindas, licenca, pasta, pronto). 0 = segue, 1 = cancelado
-#   -Modo concluido : tela final da instalacao
-#   -Modo remover   : confirmacao da desinstalacao. 0 = segue, 1 = cancelado
-#   -Modo removido  : tela final da desinstalacao
+param([string]$Mode = 'install', [string]$Dlc = '', [int]$Silent = 0)
+# TreeView for AppBuilder 64-bit - installer screens (run by the MSI, see telas.js).
+#   -Mode install   : wizard (welcome, license, folder, ready). exit 0 = go on, 1 = cancelled
+#   -Mode installed : final screen after installing
+#   -Mode remove    : uninstall confirmation. exit 0 = go on, 1 = cancelled
+#   -Mode removed   : final screen after uninstalling
+# Texts come from installer/lang/*.psd1 (embedded by build.py): the Windows UI
+# language picks the file, English is the fallback.
 $ErrorActionPreference = 'SilentlyContinue'
-$Produto = 'TreeView para AppBuilder 64-bit'
-$Versao  = '__PRODVER__'
-$PastaCfg = Join-Path $env:ProgramData 'TreeViewAB64'
-$ArqDlc   = Join-Path $PastaCfg 'dlc.txt'
+$ProdVer = '__PRODVER__'
+$CfgDir  = Join-Path $env:ProgramData 'TreeViewAB64'
+$DlcFile = Join-Path $CfgDir 'dlc.txt'
+
+# ---------- language ----------
+$AllTexts = @{
+# __LANG_TABLES__
+}
+$AllLicenses = @{
+# __LICENSE_TABLES__
+}
+$lang = (Get-UICulture).TwoLetterISOLanguageName
+if (-not $AllTexts.ContainsKey($lang)) { $lang = 'en' }
+$T = $AllTexts[$lang]
+foreach ($k in $AllTexts['en'].Keys) { if (-not $T.ContainsKey($k)) { $T[$k] = $AllTexts['en'][$k] } }
+$LicenseText = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($AllLicenses[$lang]))
+$Product = $T.Product
 
 function Test-Dlc($d) { return ($d -and (Test-Path -LiteralPath (Join-Path $d 'gui\adeuib.pl'))) }
-function Get-Versao($d) { return ((Get-Content -LiteralPath (Join-Path $d 'version')) -join ' ').Trim() }
+function Get-OEVersion($d) { return ((Get-Content -LiteralPath (Join-Path $d 'version')) -join ' ').Trim() }
 function Test-Prowin { return [bool](Get-Process prowin, prowin32, prowin64) }
 
-# ---------- pasta sugerida ----------
-$sug = $null; $origem = ''
-if (Test-Dlc $Dlc) { $sug = $Dlc.TrimEnd('\'); $origem = 'informada na linha de comando (PROGRESSDIR)' }
+# ---------- suggested folder ----------
+$sug = $null; $origin = ''
+if (Test-Dlc $Dlc) { $sug = $Dlc.TrimEnd('\'); $origin = $T.OriginCmdLine }
 if (-not $sug) {
   $k = Get-ItemProperty 'HKLM:\SOFTWARE\PSC\PROGRESS\__OEVER__\Startup' -Name DLC
-  if (Test-Dlc $k.DLC) { $sug = $k.DLC.TrimEnd('\'); $origem = 'encontrada no registro do Windows' } }
-if (-not $sug -and (Test-Dlc $env:DLC)) { $sug = $env:DLC.TrimEnd('\'); $origem = 'encontrada na variável de ambiente DLC' }
+  if (Test-Dlc $k.DLC) { $sug = $k.DLC.TrimEnd('\'); $origin = $T.OriginRegistry } }
+if (-not $sug -and (Test-Dlc $env:DLC)) { $sug = $env:DLC.TrimEnd('\'); $origin = $T.OriginEnv }
 if (-not $sug) { foreach ($c in 'C:\DLC__OEVER_NODOT__', 'D:\DLC__OEVER_NODOT__', 'C:\Progress\OpenEdge', 'C:\OpenEdge') {
-  if (Test-Dlc $c) { $sug = $c; $origem = 'encontrada em uma pasta padrão'; break } } }
+  if (Test-Dlc $c) { $sug = $c; $origin = $T.OriginDefault; break } } }
 
 function Save-Dlc($d) {
-  New-Item -ItemType Directory -Path $PastaCfg -Force | Out-Null
-  Set-Content -LiteralPath $ArqDlc -Value $d -Encoding Default
+  New-Item -ItemType Directory -Path $CfgDir -Force | Out-Null
+  Set-Content -LiteralPath $DlcFile -Value $d -Encoding Default
 }
 
-# ---------- modo silencioso (msiexec /qn) ----------
-if ($Silencioso -eq 1) {
-  if ($Modo -eq 'instalar') {
+# ---------- silent mode (msiexec /qn) ----------
+if ($Silent -eq 1) {
+  if ($Mode -eq 'install') {
     if (-not (Test-Dlc $sug)) { exit 3 }
-    if ((Get-Versao $sug) -notmatch '__OEVER_RX__') { exit 3 }
+    if ((Get-OEVersion $sug) -notmatch '__OEVER_RX__') { exit 3 }
     if (Test-Prowin) { exit 3 }
     Save-Dlc $sug; exit 0 }
-  if ($Modo -eq 'remover' -and (Test-Prowin)) { exit 3 }
+  if ($Mode -eq 'remove' -and (Test-Prowin)) { exit 3 }
   exit 0
 }
 
-# ---------- interface ----------
+# ---------- UI ----------
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -Name Dpi -Namespace TV -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);'
 [void][TV.Dpi]::SetProcessDPIAware()
 [System.Windows.Forms.Application]::EnableVisualStyles()
-# O instalador inicia o PowerShell oculto (SW_HIDE). O Windows aplica esse estado
-# na primeira janela mostrada; uma janela descartavel consome isso.
+# The MSI starts PowerShell hidden (SW_HIDE) and Windows applies that state to the
+# first window the process shows. A throw-away window consumes it.
 $dummy = New-Object Windows.Forms.Form
 $dummy.ShowInTaskbar = $false; $dummy.Opacity = 0; $dummy.FormBorderStyle = 'None'; $dummy.Size = New-Object Drawing.Size(1, 1)
 $dummy.Show(); $dummy.Hide(); $dummy.Dispose()
 
 function From-B64($s) { return New-Object IO.MemoryStream(, [Convert]::FromBase64String($s)) }
-$imgIcone = [Drawing.Image]::FromStream((From-B64 '__PNG64__'))
-$imgIcone48 = [Drawing.Image]::FromStream((From-B64 '__PNG48__'))
-$icoForm = New-Object Drawing.Icon((From-B64 '__ICO__'))
+$imgIcon   = [Drawing.Image]::FromStream((From-B64 '__PNG64__'))
+$imgIcon48 = [Drawing.Image]::FromStream((From-B64 '__PNG48__'))
+$icoForm   = New-Object Drawing.Icon((From-B64 '__ICO__'))
 
 $fBase   = New-Object Drawing.Font('Segoe UI', 9)
-$fNegr   = New-Object Drawing.Font('Segoe UI Semibold', 9)
-$fTitHdr = New-Object Drawing.Font('Segoe UI Semibold', 10.5)
-$fTitBan = New-Object Drawing.Font('Segoe UI Light', 17)
-$fPeq    = New-Object Drawing.Font('Segoe UI', 8)
-$corAzul = [Drawing.Color]::FromArgb(24, 92, 170)
-$corCinzaTxt = [Drawing.Color]::FromArgb(96, 96, 96)
+$fBold   = New-Object Drawing.Font('Segoe UI Semibold', 9)
+$fHdr    = New-Object Drawing.Font('Segoe UI Semibold', 10.5)
+$fBanner = New-Object Drawing.Font('Segoe UI Light', 17)
+$fSmall  = New-Object Drawing.Font('Segoe UI', 8)
+$cBlue   = [Drawing.Color]::FromArgb(24, 92, 170)
+$cGray   = [Drawing.Color]::FromArgb(96, 96, 96)
 
-$W = 620; $H = 450; $HRod = 52
+$W = 620; $H = 450; $HFoot = 52
 $f = New-Object Windows.Forms.Form
 $f.AutoScaleDimensions = New-Object Drawing.SizeF(96, 96)
 $f.AutoScaleMode = 'Dpi'
@@ -79,270 +94,229 @@ $f.TopMost = $true
 $f.BackColor = 'White'
 $f.Icon = $icoForm
 $f.Add_Shown({ $f.Activate(); $f.TopMost = $false })
-# garantia extra: se a janela ainda estiver oculta, mostra
-$tmVis = New-Object Windows.Forms.Timer; $tmVis.Interval = 400
-$tmVis.Add_Tick({ $tmVis.Stop(); [void][TV.Dpi]::ShowWindow($f.Handle, 5); [void][TV.Dpi]::SetForegroundWindow($f.Handle); $f.Activate() })
-$f.Add_Load({ $tmVis.Start() })
+# extra safety: if the window is still hidden, show it
+$tmShow = New-Object Windows.Forms.Timer; $tmShow.Interval = 400
+$tmShow.Add_Tick({ $tmShow.Stop(); [void][TV.Dpi]::ShowWindow($f.Handle, 5); [void][TV.Dpi]::SetForegroundWindow($f.Handle); $f.Activate() })
+$f.Add_Load({ $tmShow.Start() })
 
-function New-Lbl($pai, $txt, $x, $y, $w, $h, $fonte = $null, $cor = $null) {
+function New-Lbl($parent, $text, $x, $y, $w, $h, $font = $null, $color = $null) {
   $l = New-Object Windows.Forms.Label
   $l.Location = New-Object Drawing.Point($x, $y); $l.Size = New-Object Drawing.Size($w, $h)
-  $l.Text = $txt; $l.BackColor = 'Transparent'
-  if ($fonte) { $l.Font = $fonte }; if ($cor) { $l.ForeColor = $cor }
-  $pai.Controls.Add($l); return $l
+  $l.Text = $text; $l.BackColor = 'Transparent'
+  if ($font) { $l.Font = $font }; if ($color) { $l.ForeColor = $color }
+  $parent.Controls.Add($l); return $l
 }
-function New-Btn($pai, $txt, $x, $y) {
+function New-Btn($parent, $text, $x, $y) {
   $b = New-Object Windows.Forms.Button
   $b.Location = New-Object Drawing.Point($x, $y); $b.Size = New-Object Drawing.Size(92, 28)
-  $b.Text = $txt; $b.FlatStyle = 'System'; $b.UseVisualStyleBackColor = $true
-  $pai.Controls.Add($b); return $b
+  $b.Text = $text; $b.FlatStyle = 'System'; $b.UseVisualStyleBackColor = $true
+  $parent.Controls.Add($b); return $b
 }
-function New-Sep($pai, $y) {
+function New-Sep($parent, $y) {
   $s = New-Object Windows.Forms.Label
   $s.Location = New-Object Drawing.Point(0, $y); $s.Size = New-Object Drawing.Size($W, 2)
-  $s.BorderStyle = 'Fixed3D'; $pai.Controls.Add($s); return $s
+  $s.BorderStyle = 'Fixed3D'; $parent.Controls.Add($s); return $s
 }
 
-# rodape
-$rod = New-Object Windows.Forms.Panel
-$rod.Location = New-Object Drawing.Point(0, ($H - $HRod)); $rod.Size = New-Object Drawing.Size($W, $HRod)
-$rod.BackColor = [Drawing.Color]::FromArgb(240, 240, 240)
-$f.Controls.Add($rod)
-New-Sep $rod 0 | Out-Null
-New-Lbl $rod "$Produto  ·  versão $Versao" 14 18 260 18 $fPeq $corCinzaTxt | Out-Null
-$bCancelar = New-Btn $rod 'Cancelar' ($W - 16 - 92) 12
-$bAvancar  = New-Btn $rod 'Avançar >' ($W - 16 - 92 - 10 - 92) 12
-$bVoltar   = New-Btn $rod '< Voltar' ($W - 16 - 92 - 10 - 92 - 92) 12
+# footer
+$foot = New-Object Windows.Forms.Panel
+$foot.Location = New-Object Drawing.Point(0, ($H - $HFoot)); $foot.Size = New-Object Drawing.Size($W, $HFoot)
+$foot.BackColor = [Drawing.Color]::FromArgb(240, 240, 240)
+$f.Controls.Add($foot)
+New-Sep $foot 0 | Out-Null
+New-Lbl $foot "$Product  ·  $($T.VersionLabel) $ProdVer" 14 18 280 18 $fSmall $cGray | Out-Null
+$bCancel = New-Btn $foot $T.Cancel ($W - 16 - 92) 12
+$bNext   = New-Btn $foot $T.Next ($W - 16 - 92 - 10 - 92) 12
+$bBack   = New-Btn $foot $T.Back ($W - 16 - 92 - 10 - 92 - 92) 12
 
-# cabecalho (paginas internas)
-$cab = New-Object Windows.Forms.Panel
-$cab.Location = New-Object Drawing.Point(0, 0); $cab.Size = New-Object Drawing.Size($W, 64)
-$cab.BackColor = 'White'
-$f.Controls.Add($cab)
-$cabTit = New-Lbl $cab '' 22 12 500 22 $fTitHdr
-$cabSub = New-Lbl $cab '' 36 34 480 20 $fBase $corCinzaTxt
+# header (inner pages)
+$hdr = New-Object Windows.Forms.Panel
+$hdr.Location = New-Object Drawing.Point(0, 0); $hdr.Size = New-Object Drawing.Size($W, 64)
+$hdr.BackColor = 'White'
+$f.Controls.Add($hdr)
+$hdrTitle = New-Lbl $hdr '' 22 12 500 22 $fHdr
+$hdrSub   = New-Lbl $hdr '' 36 34 480 20 $fBase $cGray
 $pic = New-Object Windows.Forms.PictureBox
-$pic.Image = $imgIcone48; $pic.SizeMode = 'Zoom'
+$pic.Image = $imgIcon48; $pic.SizeMode = 'Zoom'
 $pic.Location = New-Object Drawing.Point(($W - 16 - 44), 10); $pic.Size = New-Object Drawing.Size(44, 44)
-$cab.Controls.Add($pic)
-New-Sep $cab 62 | Out-Null
+$hdr.Controls.Add($pic)
+New-Sep $hdr 62 | Out-Null
 
-$AreaY = 64; $AreaH = $H - $HRod - 64
-function New-Pagina { $p = New-Object Windows.Forms.Panel
+$AreaY = 64; $AreaH = $H - $HFoot - 64
+function New-Page { $p = New-Object Windows.Forms.Panel
   $p.Location = New-Object Drawing.Point(0, $AreaY); $p.Size = New-Object Drawing.Size($W, $AreaH)
   $p.BackColor = 'White'; $p.Visible = $false; $f.Controls.Add($p); return $p }
 
-# pagina com faixa lateral (boas-vindas / conclusao)
-function New-PaginaBanner($titulo, $texto) {
+# page with a side banner (welcome / finish)
+function New-BannerPage($title, $text) {
   $p = New-Object Windows.Forms.Panel
-  $p.Location = New-Object Drawing.Point(0, 0); $p.Size = New-Object Drawing.Size($W, ($H - $HRod))
+  $p.Location = New-Object Drawing.Point(0, 0); $p.Size = New-Object Drawing.Size($W, ($H - $HFoot))
   $p.BackColor = 'White'; $p.Visible = $false; $f.Controls.Add($p)
   $ban = New-Object Windows.Forms.Panel
-  $ban.Location = New-Object Drawing.Point(0, 0); $ban.Size = New-Object Drawing.Size(178, ($H - $HRod))
+  $ban.Location = New-Object Drawing.Point(0, 0); $ban.Size = New-Object Drawing.Size(178, ($H - $HFoot))
   $ban.Add_Paint({ param($s, $e)
     $r = $s.ClientRectangle
     $br = New-Object Drawing.Drawing2D.LinearGradientBrush($r, [Drawing.Color]::FromArgb(14, 52, 104), [Drawing.Color]::FromArgb(36, 118, 200), [single]90)
     $e.Graphics.FillRectangle($br, $r); $br.Dispose() })
   $p.Controls.Add($ban)
   $pb = New-Object Windows.Forms.PictureBox
-  $pb.Image = $imgIcone; $pb.SizeMode = 'Zoom'; $pb.BackColor = 'Transparent'
+  $pb.Image = $imgIcon; $pb.SizeMode = 'Zoom'; $pb.BackColor = 'Transparent'
   $pb.Location = New-Object Drawing.Point(24, 28); $pb.Size = New-Object Drawing.Size(64, 64)
   $ban.Controls.Add($pb)
-  New-Lbl $ban "TreeView`r`npara AppBuilder`r`n64-bit" 24 104 140 64 (New-Object Drawing.Font('Segoe UI Semibold', 11)) ([Drawing.Color]::White) | Out-Null
-  New-Lbl $ban "Para Progress OpenEdge __OEVER__" 24 ($H - $HRod - 40) 150 18 $fPeq ([Drawing.Color]::FromArgb(200, 220, 245)) | Out-Null
-  New-Lbl $p $titulo 202 26 396 70 $fTitBan $corAzul | Out-Null
-  $t = New-Lbl $p $texto 204 104 394 270 $fBase
+  New-Lbl $ban $T.BannerName 24 104 140 64 (New-Object Drawing.Font('Segoe UI Semibold', 11)) ([Drawing.Color]::White) | Out-Null
+  New-Lbl $ban $T.BannerFor 24 ($H - $HFoot - 40) 150 18 $fSmall ([Drawing.Color]::FromArgb(200, 220, 245)) | Out-Null
+  New-Lbl $p $title 202 26 396 70 $fBanner $cBlue | Out-Null
+  New-Lbl $p $text 204 104 394 270 $fBase | Out-Null
   return $p
 }
 
-# ---------- textos ----------
-$txtLicenca = @"
-TERMOS DE LICENÇA - $Produto
-
-Licença de uso gratuito para todos
-
-1. Uso gratuito. Este software é gratuito para qualquer pessoa ou empresa. Você pode instalar, usar, copiar e distribuir, para fins pessoais ou comerciais, sem pagar nada e sem pedir autorização.
-
-2. Modificações. O código-fonte acompanha o produto (pasta src na pasta de instalação). Você pode modificá-lo e distribuir versões modificadas, desde que mantenha estes termos e os avisos de licença.
-
-3. Código de terceiros. O programa adeuib/_rdwind.p e os includes do AppBuilder usados na compilação são derivados do código-fonte do AppBuilder publicado pela Progress Software Corporation em github.com/progress/ADE, sob a Licença Apache, versão 2.0. Esses arquivos continuam sob aquela licença, cuja cópia está em LICENSE-Apache-2.0.txt na pasta de instalação. O arquivo _rdwind.p foi modificado para abrir a árvore de procedimentos no AppBuilder 64-bit.
-
-4. Marcas. Progress, OpenEdge e AppBuilder são marcas da Progress Software Corporation. Este software não é um produto da Progress Software Corporation, nem é endossado ou suportado por ela.
-
-5. Alteração na instalação do Progress. A instalação grava os arquivos adeuib\_rdwind.r (alterado) e adeuib\_tv64.r (novo) dentro de <pasta do Progress>\gui\adeuib.pl, depois de guardar uma cópia de segurança. A desinstalação devolve o arquivo original.
-
-6. Compatibilidade. Compatível somente com o Progress OpenEdge __OEVER__ (64-bit). Depois de instalar uma nova versão ou atualização (service pack) do Progress, o recurso pode parar de funcionar; nesse caso, desinstale e instale novamente.
-
-7. Sem garantia. O SOFTWARE É FORNECIDO "NO ESTADO EM QUE SE ENCONTRA", SEM GARANTIA DE QUALQUER TIPO, EXPRESSA OU IMPLÍCITA. EM NENHUMA HIPÓTESE OS AUTORES SERÃO RESPONSÁVEIS POR QUALQUER DANO OU PREJUÍZO DECORRENTE DO USO OU DA IMPOSSIBILIDADE DE USO DESTE SOFTWARE.
-"@
-
 $cfgDlc = ''
-if (Test-Path -LiteralPath $ArqDlc) { $cfgDlc = (Get-Content -LiteralPath $ArqDlc | Select-Object -First 1).Trim() }
+if (Test-Path -LiteralPath $DlcFile) { $cfgDlc = (Get-Content -LiteralPath $DlcFile | Select-Object -First 1).Trim() }
 
 # ======================================================================
-#  Telas finais e desinstalacao (pagina unica)
+#  Final screens and uninstall (single page)
 # ======================================================================
-if ($Modo -ne 'instalar') {
-  $bVoltar.Visible = $false; $cab.Visible = $false
-  switch ($Modo) {
-    'concluido' {
-      $p = New-PaginaBanner 'Instalação concluída' ("O $Produto foi instalado no Progress OpenEdge em:`r`n$cfgDlc`r`n`r`n" +
-        "Abra um arquivo .p ou .i no AppBuilder 64-bit: no lugar da caixa cinza aparece a árvore com Procedure Settings, Definitions, Main Block, Procedures e Functions. Duplo clique em um item abre o Section Editor, e o campo Filtro procura pelo nome.`r`n`r`n" +
-        "Para desfazer, use Configurações > Aplicativos > Aplicativos instalados > $Produto > Desinstalar.")
-      $bAvancar.Visible = $false; $bCancelar.Text = 'Concluir'; $f.AcceptButton = $bCancelar }
-    'removido' {
-      $p = New-PaginaBanner 'Desinstalação concluída' ("O $Produto foi removido.`r`n`r`n" +
-        "O arquivo gui\adeuib.pl do Progress voltou ao original, e a cópia de segurança e os arquivos do instalador foram apagados.`r`n`r`n" +
-        "O AppBuilder 64-bit volta a mostrar a janela padrão ao abrir arquivos .p e .i. Você pode instalar de novo quando quiser.")
-      $bAvancar.Visible = $false; $bCancelar.Text = 'Concluir'; $f.AcceptButton = $bCancelar }
-    'remover' {
-      $onde = $cfgDlc; if (-not $onde) { $onde = '(pasta do Progress não registrada)' }
-      $p = New-PaginaBanner "Desinstalar o TreeView" ("O assistente vai remover o $Produto do Progress OpenEdge em:`r`n$onde`r`n`r`n" +
-        "•  devolve o adeuib\_rdwind.r original para gui\adeuib.pl`r`n" +
-        "•  retira o adeuib\_tv64.r da biblioteca`r`n" +
-        "•  apaga a cópia de segurança e a pasta do programa`r`n`r`n" +
-        "Feche o AppBuilder e todas as sessões do Progress antes de continuar.`r`n`r`nClique em Desinstalar para continuar.")
-      $bAvancar.Text = 'Desinstalar'; $f.AcceptButton = $bAvancar; $f.CancelButton = $bCancelar
+if ($Mode -ne 'install') {
+  $bBack.Visible = $false; $hdr.Visible = $false
+  switch ($Mode) {
+    'installed' {
+      $p = New-BannerPage $T.DoneTitle ($T.DoneText -f $Product, $cfgDlc)
+      $bNext.Visible = $false; $bCancel.Text = $T.Finish; $f.AcceptButton = $bCancel }
+    'removed' {
+      $p = New-BannerPage $T.RemovedTitle ($T.RemovedText -f $Product)
+      $bNext.Visible = $false; $bCancel.Text = $T.Finish; $f.AcceptButton = $bCancel }
+    'remove' {
+      $where = $cfgDlc; if (-not $where) { $where = $T.RemoveNoFolder }
+      $p = New-BannerPage $T.RemoveTitle ($T.RemoveText -f $Product, $where)
+      $bNext.Text = $T.Uninstall; $f.AcceptButton = $bNext; $f.CancelButton = $bCancel
       $script:rc = 1
-      $bAvancar.Add_Click({
+      $bNext.Add_Click({
         while (Test-Prowin) {
-          $r = [Windows.Forms.MessageBox]::Show($f, "O AppBuilder (prowin) está aberto.`r`nFeche todas as sessões do Progress e clique em Repetir.", $Produto, 'RetryCancel', 'Warning')
+          $r = [Windows.Forms.MessageBox]::Show($f, $T.ProwinOpen, $Product, 'RetryCancel', 'Warning')
           if ($r -ne 'Retry') { return } }
         $script:rc = 0; $f.Close() })
-      $bCancelar.Add_Click({ $f.Close() })
     }
   }
-  $f.Text = $Produto
-  if ($Modo -ne 'remover') { $bCancelar.Add_Click({ $f.Close() }) }
+  $f.Text = $Product
+  $bCancel.Add_Click({ $f.Close() })
   $p.Visible = $true
   [void]$f.ShowDialog()
-  if ($Modo -eq 'remover') { exit $script:rc }
+  if ($Mode -eq 'remove') { exit $script:rc }
   exit 0
 }
 
 # ======================================================================
-#  Assistente de instalacao
+#  Setup wizard
 # ======================================================================
-$f.Text = "Instalação do $Produto"
+$f.Text = $T.SetupTitle -f $Product
 
-# 0 - boas-vindas
-$p0 = New-PaginaBanner "Bem-vindo ao assistente de instalação do TreeView" ("Este assistente instala o $Produto.`r`n`r`n" +
-  "No AppBuilder 64-bit, os arquivos .p e .i abrem com uma caixa cinza vazia. O TreeView troca essa caixa por uma árvore com Procedure Settings, Definitions, Main Block, Procedures e Functions, como no AppBuilder 32-bit.`r`n`r`n" +
-  "Feche o AppBuilder e as sessões do Progress antes de instalar.`r`n`r`nClique em Avançar para continuar ou em Cancelar para sair.")
+# 0 - welcome
+$p0 = New-BannerPage $T.WelcomeTitle ($T.WelcomeText -f $Product)
 
-# 1 - licenca
-$p1 = New-Pagina
-New-Lbl $p1 'Leia os termos de licença a seguir. É preciso aceitá-los para instalar.' 22 14 576 20 | Out-Null
+# 1 - license
+$p1 = New-Page
+New-Lbl $p1 $T.LicenseIntro 22 14 576 20 | Out-Null
 $rt = New-Object Windows.Forms.RichTextBox
 $rt.Location = New-Object Drawing.Point(22, 38); $rt.Size = New-Object Drawing.Size(576, 220)
 $rt.ReadOnly = $true; $rt.BackColor = 'White'; $rt.BorderStyle = 'FixedSingle'; $rt.ScrollBars = 'Vertical'
-$rt.Font = $fBase; $rt.Text = $txtLicenca; $rt.DetectUrls = $false
+$rt.Font = $fBase; $rt.Text = $LicenseText; $rt.DetectUrls = $false
 $p1.Controls.Add($rt)
-$rt.SelectionStart = 0; $rt.SelectionLength = $txtLicenca.IndexOf("`n"); $rt.SelectionFont = $fNegr; $rt.SelectionLength = 0
+$rt.SelectionStart = 0; $rt.SelectionLength = [Math]::Max(0, $LicenseText.IndexOf("`n")); $rt.SelectionFont = $fBold; $rt.SelectionLength = 0
 $ck = New-Object Windows.Forms.CheckBox
 $ck.Location = New-Object Drawing.Point(24, 270); $ck.Size = New-Object Drawing.Size(400, 22)
-$ck.Text = 'Aceito os termos de licença'; $ck.BackColor = 'Transparent'
+$ck.Text = $T.LicenseAccept; $ck.BackColor = 'Transparent'
 $p1.Controls.Add($ck)
 
-# 2 - pasta do Progress
-$p2 = New-Pagina
-New-Lbl $p2 'O TreeView é gravado dentro da biblioteca do AppBuilder (gui\adeuib.pl) da instalação do Progress OpenEdge __OEVER__ 64-bit. Confira a pasta sugerida ou escolha outra.' 22 16 576 40 | Out-Null
-New-Lbl $p2 'Pasta de instalação do Progress OpenEdge __OEVER__:' 22 74 400 18 $fNegr | Out-Null
+# 2 - Progress folder
+$p2 = New-Page
+New-Lbl $p2 $T.FolderIntro 22 16 576 40 | Out-Null
+New-Lbl $p2 $T.FolderLabel 22 74 400 18 $fBold | Out-Null
 $tb = New-Object Windows.Forms.TextBox
 $tb.Location = New-Object Drawing.Point(22, 96); $tb.Size = New-Object Drawing.Size(474, 24)
 $p2.Controls.Add($tb)
-$bProc = New-Object Windows.Forms.Button
-$bProc.Location = New-Object Drawing.Point(506, 94); $bProc.Size = New-Object Drawing.Size(92, 27)
-$bProc.Text = 'Procurar...'; $bProc.FlatStyle = 'System'
-$p2.Controls.Add($bProc)
-$stIco = New-Lbl $p2 '' 22 132 22 22 (New-Object Drawing.Font('Segoe UI Symbol', 11))
-$stTxt = New-Lbl $p2 '' 46 134 552 40
-$stOri = New-Lbl $p2 '' 46 172 552 20 $fBase $corCinzaTxt
+$bBrowse = New-Object Windows.Forms.Button
+$bBrowse.Location = New-Object Drawing.Point(506, 94); $bBrowse.Size = New-Object Drawing.Size(92, 27)
+$bBrowse.Text = $T.Browse; $bBrowse.FlatStyle = 'System'
+$p2.Controls.Add($bBrowse)
+$stIcon = New-Lbl $p2 '' 22 132 22 22 (New-Object Drawing.Font('Segoe UI Symbol', 11))
+$stText = New-Lbl $p2 '' 46 134 552 40
+$stOrig = New-Lbl $p2 '' 46 172 552 20 $fBase $cGray
 $script:dlcOk = $false
-function Validar-Pasta {
+function Test-Folder {
   $d = $tb.Text.Trim().TrimEnd('\')
   $script:dlcOk = $false
   if (-not (Test-Dlc $d)) {
-    $stIco.Text = [string][char]0x2716; $stIco.ForeColor = 'Firebrick'
-    $stTxt.ForeColor = 'Firebrick'; $stTxt.Text = 'Não há gui\adeuib.pl nesta pasta. Escolha a pasta onde o OpenEdge foi instalado (por exemplo C:\DLC__OEVER_NODOT__).'
+    $stIcon.Text = [string][char]0x2716; $stIcon.ForeColor = 'Firebrick'
+    $stText.ForeColor = 'Firebrick'; $stText.Text = $T.FolderNoLib
   } else {
-    $v = Get-Versao $d
+    $v = Get-OEVersion $d
     if ($v -notmatch '__OEVER_RX__') {
-      $stIco.Text = [string][char]0x2716; $stIco.ForeColor = 'Firebrick'
-      $stTxt.ForeColor = 'Firebrick'; $stTxt.Text = "Versão não suportada: $v`r`nO TreeView é compatível somente com o OpenEdge __OEVER__."
+      $stIcon.Text = [string][char]0x2716; $stIcon.ForeColor = 'Firebrick'
+      $stText.ForeColor = 'Firebrick'; $stText.Text = $T.FolderBadVer -f $v
     } else {
-      $stIco.Text = [string][char]0x2714; $stIco.ForeColor = 'ForestGreen'
-      $stTxt.ForeColor = 'ForestGreen'; $stTxt.Text = "Progress OpenEdge encontrado: $v"
+      $stIcon.Text = [string][char]0x2714; $stIcon.ForeColor = 'ForestGreen'
+      $stText.ForeColor = 'ForestGreen'; $stText.Text = $T.FolderOk -f $v
       $script:dlcOk = $true } }
-  if ($script:pagina -eq 2) { $bAvancar.Enabled = $script:dlcOk }
+  if ($script:page -eq 2) { $bNext.Enabled = $script:dlcOk }
 }
-$tb.Add_TextChanged({ Validar-Pasta })
-$bProc.Add_Click({
+$tb.Add_TextChanged({ Test-Folder })
+$bBrowse.Add_Click({
   $fb = New-Object Windows.Forms.FolderBrowserDialog
-  $fb.Description = 'Escolha a pasta de instalação do Progress OpenEdge __OEVER__ (a pasta que contém gui\adeuib.pl).'
+  $fb.Description = $T.BrowseDesc
   $fb.ShowNewFolderButton = $false
   if (Test-Path -LiteralPath $tb.Text) { $fb.SelectedPath = $tb.Text }
   if ($fb.ShowDialog($f) -eq 'OK') { $tb.Text = $fb.SelectedPath } })
-if ($sug) { $tb.Text = $sug; $stOri.Text = "Pasta $origem." }
-else { $tb.Text = 'C:\DLC__OEVER_NODOT__'; $stOri.Text = 'Não encontrei o OpenEdge __OEVER__ automaticamente. Informe a pasta.' }
+if ($sug) { $tb.Text = $sug; $stOrig.Text = $T.OriginShown -f $origin }
+else { $tb.Text = 'C:\DLC__OEVER_NODOT__'; $stOrig.Text = $T.OriginNone }
 
-# 3 - pronto para instalar
-$p3 = New-Pagina
-New-Lbl $p3 'O assistente está pronto. Ao clicar em Instalar, ele vai:' 22 16 576 20 | Out-Null
-$resumo = New-Lbl $p3 '' 34 42 564 96
-$av = New-Object Windows.Forms.Panel
-$av.Location = New-Object Drawing.Point(22, 150); $av.Size = New-Object Drawing.Size(576, 150)
-$av.BackColor = [Drawing.Color]::FromArgb(255, 248, 225)
-$av.Add_Paint({ param($s, $e) $e.Graphics.DrawRectangle((New-Object Drawing.Pen([Drawing.Color]::FromArgb(240, 200, 100))), 0, 0, $s.Width - 1, $s.Height - 1) })
-$p3.Controls.Add($av)
-New-Lbl $av ([string][char]0x26A0 + '  Importante') 12 10 300 20 $fNegr ([Drawing.Color]::FromArgb(140, 90, 0)) | Out-Null
-New-Lbl $av ("•  Compatível somente com o Progress OpenEdge __OEVER__ (64-bit).`r`n" +
-  "•  Depois de instalar uma nova versão ou atualização (service pack) do Progress, o TreeView pode parar de funcionar. Nesse caso, desinstale e instale de novo.`r`n" +
-  "•  Para desfazer: Configurações > Aplicativos > Aplicativos instalados > $Produto > Desinstalar.") 12 34 552 110 | Out-Null
+# 3 - ready to install
+$p3 = New-Page
+New-Lbl $p3 $T.ReadyIntro 22 16 576 20 | Out-Null
+$summary = New-Lbl $p3 '' 34 42 564 96
+$warn = New-Object Windows.Forms.Panel
+$warn.Location = New-Object Drawing.Point(22, 150); $warn.Size = New-Object Drawing.Size(576, 150)
+$warn.BackColor = [Drawing.Color]::FromArgb(255, 248, 225)
+$warn.Add_Paint({ param($s, $e) $e.Graphics.DrawRectangle((New-Object Drawing.Pen([Drawing.Color]::FromArgb(240, 200, 100))), 0, 0, $s.Width - 1, $s.Height - 1) })
+$p3.Controls.Add($warn)
+New-Lbl $warn ([string][char]0x26A0 + '  ' + $T.Important) 12 10 300 20 $fBold ([Drawing.Color]::FromArgb(140, 90, 0)) | Out-Null
+New-Lbl $warn ($T.ImportantList -f $Product) 12 34 552 110 | Out-Null
 
-# ---------- navegacao ----------
-$paginas = @($p0, $p1, $p2, $p3)
-$cabTxt = @(@('', ''),
-  @('Termos de licença', 'Licença de uso gratuito para todos.'),
-  @('Pasta do Progress OpenEdge', 'Onde o Progress OpenEdge __OEVER__ 64-bit está instalado?'),
-  @('Pronto para instalar', 'Confira as informações antes de instalar.'))
-$script:pagina = 0
-function Mostrar($n) {
-  $script:pagina = $n
-  for ($i = 0; $i -lt $paginas.Count; $i++) { $paginas[$i].Visible = ($i -eq $n) }
-  $cab.Visible = ($n -gt 0)
-  $cabTit.Text = $cabTxt[$n][0]; $cabSub.Text = $cabTxt[$n][1]
-  $bVoltar.Enabled = ($n -gt 0)
-  $bAvancar.Text = $(if ($n -eq 3) { 'Instalar' } else { 'Avançar >' })
+# ---------- navigation ----------
+$pages = @($p0, $p1, $p2, $p3)
+$hdrTexts = @(@('', ''), @($T.LicenseHeader, $T.LicenseSub), @($T.FolderHeader, $T.FolderSub), @($T.ReadyHeader, $T.ReadySub))
+$script:page = 0
+function Show-Page($n) {
+  $script:page = $n
+  for ($i = 0; $i -lt $pages.Count; $i++) { $pages[$i].Visible = ($i -eq $n) }
+  $hdr.Visible = ($n -gt 0)
+  $hdrTitle.Text = $hdrTexts[$n][0]; $hdrSub.Text = $hdrTexts[$n][1]
+  $bBack.Enabled = ($n -gt 0)
+  $bNext.Text = $(if ($n -eq 3) { $T.Install } else { $T.Next })
   switch ($n) {
-    0 { $bAvancar.Enabled = $true }
-    1 { $bAvancar.Enabled = $ck.Checked }
-    2 { Validar-Pasta }
-    3 { $bAvancar.Enabled = $true
-        $d = $tb.Text.Trim().TrimEnd('\')
-        $resumo.Text = "•  guardar uma cópia de segurança de $d\gui\adeuib.pl`r`n" +
-          "•  gravar adeuib\_rdwind.r (alterado) e adeuib\_tv64.r (novo) dentro dessa biblioteca`r`n" +
-          "•  copiar o código-fonte, a licença e o LEIAME para C:\Program Files\TreeViewAB64`r`n" +
-          "•  registrar o programa em Configurações > Aplicativos, para desinstalar" }
+    0 { $bNext.Enabled = $true }
+    1 { $bNext.Enabled = $ck.Checked }
+    2 { Test-Folder }
+    3 { $bNext.Enabled = $true
+        $summary.Text = $T.ReadyList -f $tb.Text.Trim().TrimEnd('\') }
   }
-  if ($bAvancar.Enabled) { $bAvancar.Focus() | Out-Null }
+  if ($bNext.Enabled) { $bNext.Focus() | Out-Null }
 }
-$ck.Add_CheckedChanged({ if ($script:pagina -eq 1) { $bAvancar.Enabled = $ck.Checked } })
-$bVoltar.Add_Click({ if ($script:pagina -gt 0) { Mostrar ($script:pagina - 1) } })
+$ck.Add_CheckedChanged({ if ($script:page -eq 1) { $bNext.Enabled = $ck.Checked } })
+$bBack.Add_Click({ if ($script:page -gt 0) { Show-Page ($script:page - 1) } })
 $script:rc = 1
-$bAvancar.Add_Click({
-  if ($script:pagina -lt 3) { Mostrar ($script:pagina + 1); return }
+$bNext.Add_Click({
+  if ($script:page -lt 3) { Show-Page ($script:page + 1); return }
   while (Test-Prowin) {
-    $r = [Windows.Forms.MessageBox]::Show($f, "O AppBuilder (prowin) está aberto.`r`nFeche todas as sessões do Progress e clique em Repetir.", $Produto, 'RetryCancel', 'Warning')
+    $r = [Windows.Forms.MessageBox]::Show($f, $T.ProwinOpen, $Product, 'RetryCancel', 'Warning')
     if ($r -ne 'Retry') { return } }
   Save-Dlc ($tb.Text.Trim().TrimEnd('\'))
-  $script:rc = 0; $script:saindo = $true; $f.Close() })
-$bCancelar.Add_Click({ $f.Close() })
+  $script:rc = 0; $script:leaving = $true; $f.Close() })
+$bCancel.Add_Click({ $f.Close() })
 $f.Add_FormClosing({ param($s, $e)
-  if ($script:saindo) { return }
-  $r = [Windows.Forms.MessageBox]::Show($f, 'Deseja cancelar a instalação do TreeView?', $Produto, 'YesNo', 'Question')
-  if ($r -ne 'Yes') { $e.Cancel = $true } else { $script:saindo = $true } })
-$f.AcceptButton = $bAvancar
-Mostrar 0
+  if ($script:leaving) { return }
+  $r = [Windows.Forms.MessageBox]::Show($f, $T.ConfirmCancel, $Product, 'YesNo', 'Question')
+  if ($r -ne 'Yes') { $e.Cancel = $true } else { $script:leaving = $true } })
+$f.AcceptButton = $bNext
+Show-Page 0
 [void]$f.ShowDialog()
 exit $script:rc

@@ -64,7 +64,7 @@ DEFINE VARIABLE _X                  AS INTEGER INITIAL ?.
 DEFINE VARIABLE _Y                  AS INTEGER INITIAL ?.
 define variable IDEIntegrated       as logical no-undo.
 DEFINE VARIABLE cChoice             AS CHARACTER NO-UNDO.
-/* TDS: handle da janela de outline (antes era definido mais abaixo). */
+/* TreeView: handle of the outline window (was defined further below). */
 DEFINE VARIABLE h_TreeProc          AS HANDLE    NO-UNDO.
 
 DEFINE BUFFER  x_U FOR _U.
@@ -344,9 +344,9 @@ IF (_P._type BEGINS "WEB":U OR CAN-DO("p,i":U, _P._file-type)) THEN DO:
     /* Based on user's choice we display the unable treeview message for 64-bit */
     GET-KEY-VALUE SECTION "ProAB" KEY "Disabled_TreeView_Message" VALUE cChoice.
 
-    /* TDS: no 64-bit, arquivos code-only (.p/.i) usam o outline ABL nativo
-       adeuib/_tv64.p no lugar do TreeView OCX. Se der qualquer erro, o
-       h_TreeProc/_h_win ficam invalidos e cai na janela simples abaixo. */
+    /* TreeView: in 64-bit, code-only files (.p/.i) use the native ABL
+       outline adeuib/_tv64.p instead of the OCX TreeView. On any error
+       h_TreeProc/_h_win stay invalid and the plain window below is used. */
     if (PROCESS-ARCHITECTURE = 64 and not OEIDEIsRunning
         and not (_P._type BEGINS "WEB":U)) THEN
     DO:
@@ -368,7 +368,7 @@ IF (_P._type BEGINS "WEB":U OR CAN-DO("p,i":U, _P._file-type)) THEN DO:
     else if (PROCESS-ARCHITECTURE = 32 or OEIDEIsRunning)  THEN
     DO ON STOP UNDO, LEAVE ON ERROR UNDO, LEAVE ON ENDKEY UNDO, LEAVE:
 	  /* Create Treeview design window for code-only files. */
-	  /* TDS: DEFINE VAR h_TreeProc movido para o inicio do programa. */
+	  /* TreeView: DEFINE VAR h_TreeProc moved to the top of the program. */
 	  
 	  if OEIDEIsRunning then
 	  do:

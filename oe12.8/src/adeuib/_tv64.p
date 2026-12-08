@@ -1,24 +1,26 @@
 /*------------------------------------------------------------------------
   File        : adeuib/_tv64.p
 
-  Description : Janela de outline (Procedures / Functions) para arquivos
-                code-only (.p / .i) no AppBuilder 64-bit.
+  Description : Outline window (Procedures / Functions) for code-only
+                files (.p / .i) in the 64-bit AppBuilder.
 
-                O AppBuilder 32-bit usa o adeuib/_tview.w, que depende do
-                TreeView do MSCOMCTL.OCX (só existe em 32-bit). No 64-bit o
-                _rdwind.p original nem chama o _tview.w e cria uma janela
-                vazia (a "caixa cinza").
+                The 32-bit AppBuilder uses adeuib/_tview.w, which depends on
+                the MSCOMCTL.OCX TreeView (32-bit only). In 64-bit the
+                original _rdwind.p never runs _tview.w and creates an empty
+                window instead (the "gray box").
 
-                Esta versão não usa OCX nem .NET: é um BROWSE dinâmico ABL
-                que imita a árvore (grupos expansíveis). Duplo clique ou
-                ENTER numa seção abre o Section Editor nela.
+                This version uses no OCX and no .NET: it is a dynamic ABL
+                BROWSE that mimics the tree (expandable groups). Double-click
+                or ENTER on a section opens it in the Section Editor.
 
-                É executada PERSISTENT pelo adeuib/_rdwind.p ajustado e
-                implementa a mesma interface externa do _tview.w (o handle
-                fica em _P._tv-proc e o AppBuilder chama createTree,
-                addCodeNode, deleteCodeNode, renameCode, setFilename etc.).
+                It is run PERSISTENT by the patched adeuib/_rdwind.p and
+                implements the same external interface as _tview.w (the
+                handle is stored in _P._tv-proc and the AppBuilder calls
+                createTree, addCodeNode, deleteCodeNode, renameCode,
+                setFilename etc.).
 
-  Compilar com os includes do AppBuilder 12.8 (pasta src deste pacote).
+  Compile with the AppBuilder includes of the same OpenEdge version
+  (src folder next to this file) and the -zn startup parameter.
 ------------------------------------------------------------------------*/
 
 {adeuib/uniwidg.i}      /* _U, _C, _P ...                     */
@@ -33,7 +35,7 @@ DEFINE TEMP-TABLE ttNode NO-UNDO
     FIELD cGroup   AS CHARACTER
     FIELD lHeader  AS LOGICAL
     FIELD cName    AS CHARACTER
-    FIELD cDisplay AS CHARACTER FORMAT "x(256)" LABEL "Seções"
+    FIELD cDisplay AS CHARACTER FORMAT "x(256)" LABEL "Sections"
     FIELD cSection AS CHARACTER
     FIELD cEvent   AS CHARACTER
     FIELD rTrg     AS RECID
@@ -51,7 +53,7 @@ DEFINE VARIABLE gcFileName  AS CHARACTER NO-UNDO.
 DEFINE VARIABLE glProcOpen  AS LOGICAL   NO-UNDO INITIAL TRUE.
 DEFINE VARIABLE glFuncOpen  AS LOGICAL   NO-UNDO INITIAL TRUE.
 DEFINE VARIABLE glBuilding  AS LOGICAL   NO-UNDO.
-/* Ajustes pendentes: o Section Editor avisa ANTES de apagar/renomear */
+/* Pending changes: the Section Editor notifies BEFORE deleting/renaming */
 DEFINE VARIABLE gcSkipSec   AS CHARACTER NO-UNDO.
 DEFINE VARIABLE gcSkipEvt   AS CHARACTER NO-UNDO.
 DEFINE VARIABLE gcRenOld    AS CHARACTER NO-UNDO.
@@ -62,7 +64,7 @@ ON CLOSE OF THIS-PROCEDURE
     RUN destroyObject.
 
 /* ===================================================================== */
-/*  Funções chamadas pelo AppBuilder                                      */
+/*  Functions called by the AppBuilder                                   */
 /* ===================================================================== */
 
 FUNCTION getWinHandle RETURNS HANDLE ():
@@ -96,12 +98,12 @@ FUNCTION setUseOCX RETURNS LOGICAL (INPUT pl AS LOGICAL):
 END FUNCTION.
 
 /* ===================================================================== */
-/*  Entradas principais                                                   */
+/*  Main entry points                                                     */
 /* ===================================================================== */
 
 PROCEDURE createTree:
-    /* Chamado pelo _rdwind.p (cria a janela) e de novo pelo _qssuckr.p
-       depois que o arquivo inteiro foi lido (TreeViewUpdate). */
+    /* Called by _rdwind.p (creates the window) and again by _qssuckr.p
+       after the whole file has been read (TreeViewUpdate). */
     DEFINE INPUT PARAMETER p_P-RECID AS RECID NO-UNDO.
 
     gpRecid = p_P-RECID.
@@ -109,7 +111,7 @@ PROCEDURE createTree:
     IF NOT VALID-HANDLE(ghWin) THEN
         RUN createWindow.
 
-    /* Na 2a chamada a janela já tem o tamanho final gravado no arquivo. */
+    /* On the 2nd call the window already has the size saved in the file. */
     RUN layoutWidgets.
     RUN buildNodes.
 END PROCEDURE.
@@ -128,7 +130,7 @@ PROCEDURE addCodeNode:
 END PROCEDURE.
 
 PROCEDURE deleteCodeNode:
-    /* O Section Editor chama isto ANTES de apagar o _TRG. */
+    /* The Section Editor calls this BEFORE deleting the _TRG record. */
     DEFINE INPUT PARAMETER p_section AS CHARACTER NO-UNDO.
     DEFINE INPUT PARAMETER p_recid   AS RECID     NO-UNDO.
     DEFINE INPUT PARAMETER p_event   AS CHARACTER NO-UNDO.
@@ -141,7 +143,7 @@ PROCEDURE deleteCodeNode:
 END PROCEDURE.
 
 PROCEDURE renameCode:
-    /* O Section Editor chama isto ANTES de renomear o _TRG. */
+    /* The Section Editor calls this BEFORE renaming the _TRG record. */
     DEFINE INPUT PARAMETER p_Cur  AS CHARACTER NO-UNDO.
     DEFINE INPUT PARAMETER p_New  AS CHARACTER NO-UNDO.
     DEFINE INPUT PARAMETER p_Type AS CHARACTER NO-UNDO. /* Procedure|Function */
@@ -163,8 +165,8 @@ PROCEDURE destroyObject:
     IF VALID-HANDLE(ghFrame)  THEN DELETE WIDGET ghFrame.
     IF VALID-HANDLE(ghQuery)  THEN DELETE OBJECT ghQuery.
 
-    /* A janela normalmente já foi apagada pelo AppBuilder (delete_u.i).
-       Só apaga aqui se ela não chegou a ser registrada como janela de design. */
+    /* The AppBuilder normally deletes the window itself (delete_u.i).
+       Only delete it here if it was never registered as a design window. */
     IF VALID-HANDLE(ghWin) AND NOT CAN-FIND(FIRST _U WHERE _U._HANDLE = ghWin) THEN
         DELETE WIDGET ghWin.
 
@@ -175,8 +177,8 @@ PROCEDURE destroyObject:
     DELETE PROCEDURE THIS-PROCEDURE.
 END PROCEDURE.
 
-/* Entradas usadas só por arquivos Web/SDO no _tview.w original.
-   Ficam vazias para que nenhuma chamada do AppBuilder dê erro. */
+/* Entry points used only by Web/SDO files in the original _tview.w.
+   Kept empty so that no AppBuilder call fails. */
 PROCEDURE deleteObject:
     DEFINE INPUT PARAMETER p_URecid AS RECID NO-UNDO.
 END PROCEDURE.
@@ -246,11 +248,11 @@ PROCEDURE exportWidgets:
 END PROCEDURE.
 
 /* ===================================================================== */
-/*  Janela                                                                */
+/*  Window                                                                */
 /* ===================================================================== */
 
 PROCEDURE createWindow PRIVATE:
-    /* Mesmos atributos que o _rdwind.p usa na janela simples de design. */
+    /* Same attributes _rdwind.p uses for the plain design window. */
     FIND _P WHERE RECID(_P) = gpRecid.
     FIND _U WHERE RECID(_U) = _P._u-recid.
     FIND _L WHERE RECID(_L) = _U._lo-recid.
@@ -275,8 +277,8 @@ PROCEDURE createWindow PRIVATE:
                HEIGHT             = 16
                TITLE              = _U._LABEL
         TRIGGERS:
-            /* Iguais ao adeuib/windtrig.i, exceto WINDOW-RESIZED, que
-               também precisa redimensionar o browse. */
+            /* Same as adeuib/windtrig.i, except WINDOW-RESIZED, which
+               must also resize the browse. */
             ON ENTRY             PERSISTENT RUN wind-event IN _h_uib ("WINDOW-ENTRY":U).
             ON MOUSE-SELECT-DOWN PERSISTENT RUN wind-select-down IN _h_uib.
             ON MOUSE-SELECT-UP   PERSISTENT RUN wind-select-up   IN _h_uib.
@@ -299,7 +301,7 @@ PROCEDURE createWindow PRIVATE:
     CREATE TEXT ghFltLbl
         ASSIGN FRAME        = ghFrame
                FORMAT       = "x(7)"
-               SCREEN-VALUE = "Filtro:"
+               SCREEN-VALUE = "Filter:"
                X            = 4
                Y            = 6
                WIDTH-P      = 40.
@@ -312,12 +314,12 @@ PROCEDURE createWindow PRIVATE:
                Y         = 3
                WIDTH-P   = 100
                SENSITIVE = TRUE
-               TOOLTIP   = "Digite parte do nome para filtrar procedures e functions"
+               TOOLTIP   = "Type part of a name to filter procedures and functions"
         TRIGGERS:
             ON VALUE-CHANGED PERSISTENT RUN onFilterChanged IN THIS-PROCEDURE.
             ON RETURN        PERSISTENT RUN onFilterReturn  IN THIS-PROCEDURE.
-            /* Os atalhos globais do AppBuilder (grptrig.i, ANYWHERE na
-               janela) roubariam estas teclas do campo de filtro. */
+            /* The AppBuilder global shortcuts (grptrig.i, ANYWHERE on the
+               window) would otherwise steal these keys from the filter. */
             ON "DEL"    PERSISTENT RUN noop IN THIS-PROCEDURE.
             ON "CTRL-X" PERSISTENT RUN noop IN THIS-PROCEDURE.
             ON "CTRL-C" PERSISTENT RUN noop IN THIS-PROCEDURE.
@@ -372,9 +374,9 @@ PROCEDURE layoutWidgets PRIVATE:
 
     ASSIGN iW = ghWin:WIDTH-P
            iH = ghWin:HEIGHT-P.
-    IF iW < 150 OR iH < 80 THEN RETURN.   /* janela pequena demais */
+    IF iW < 150 OR iH < 80 THEN RETURN.   /* window too small */
 
-    /* Encolhe os filhos primeiro para o frame sempre caber na janela. */
+    /* Shrink the children first so the frame always fits the window. */
     ASSIGN ghBrowse:HEIGHT-P = 40
            ghBrowse:WIDTH-P  = 100
            ghFilter:WIDTH-P  = 60
@@ -396,9 +398,9 @@ PROCEDURE layoutWidgets PRIVATE:
 END PROCEDURE.
 
 PROCEDURE onWindowResized:
-    /* Mantém o comportamento padrão do AppBuilder (_rszwind.p atualiza _L)
-       e depois ajusta nossos widgets. FALSE = não marca o arquivo como
-       alterado, como no TreeView original. */
+    /* Keep the standard AppBuilder behavior (_rszwind.p updates _L)
+       and then lay out our widgets. FALSE = do not mark the file as
+       modified, like the original TreeView. */
     RUN adeuib/_rszwind.p (FALSE) NO-ERROR.
     RUN layoutWidgets.
 END PROCEDURE.
@@ -410,12 +412,12 @@ PROCEDURE setColumnLabel PRIVATE:
     cLbl = REPLACE(gcFileName, "~\":U, "/":U).
     IF NUM-ENTRIES(cLbl, "/":U) > 1 THEN
         cLbl = ENTRY(NUM-ENTRIES(cLbl, "/":U), cLbl, "/":U).
-    IF cLbl = ? OR cLbl = "" THEN cLbl = "Seções".
+    IF cLbl = ? OR cLbl = "" THEN cLbl = "Sections".
     ghCol:LABEL = cLbl NO-ERROR.
 END PROCEDURE.
 
 /* ===================================================================== */
-/*  Montagem da lista                                                     */
+/*  Building the list                                                     */
 /* ===================================================================== */
 
 PROCEDURE buildNodes PRIVATE:
@@ -432,7 +434,7 @@ PROCEDURE buildNodes PRIVATE:
     IF glBuilding OR NOT VALID-HANDLE(ghBrowse) THEN RETURN.
     glBuilding = TRUE.
 
-    /* Lembra a linha selecionada para reposicionar depois. */
+    /* Remember the selected row to reposition afterwards. */
     IF ghBrowse:NUM-SELECTED-ROWS > 0 THEN DO:
         ghBrowse:FETCH-SELECTED-ROW(1) NO-ERROR.
         IF AVAILABLE ttNode THEN
@@ -585,7 +587,7 @@ PROCEDURE selectNode PRIVATE:
 END PROCEDURE.
 
 /* ===================================================================== */
-/*  Eventos da janela                                                     */
+/*  Window events                                                         */
 /* ===================================================================== */
 
 PROCEDURE onRowDisplay:
@@ -594,7 +596,7 @@ PROCEDURE onRowDisplay:
 END PROCEDURE.
 
 PROCEDURE onBrowseEntry:
-    /* Ao voltar para a janela, reflete alterações feitas no Section Editor. */
+    /* When returning to the window, reflect changes made in the Section Editor. */
     RUN buildNodes.
 END PROCEDURE.
 
@@ -641,19 +643,19 @@ PROCEDURE onOpenNode:
         RETURN.
     END.
 
-    /* O Section Editor abre no _h_win atual: garante que é esta janela. */
+    /* The Section Editor opens on the current _h_win: make sure it is ours. */
     IF _h_win <> ghWin THEN
         ASSIGN _h_win = ghWin.
 
-    /* Mesmo caminho do _tview.w original (adeuib/_seltrg.p, comando
-       "_EDIT"): posiciona o Section Editor no registro _TRG. */
+    /* Same path as the original _tview.w (adeuib/_seltrg.p, command
+       "_EDIT"): positions the Section Editor on the _TRG record. */
     ASSIGN _err_recid = RECID(_TRG).
     RUN call_sew IN _h_uib ("SE_ERROR":U) NO-ERROR.
     ASSIGN _err_recid = ?.
 END PROCEDURE.
 
 PROCEDURE chooseProcSettings:
-    /* Mesma ação do item Procedure Settings... do menu do AppBuilder. */
+    /* Same action as the AppBuilder menu item Procedure Settings... */
     IF NOT VALID-HANDLE(ghWin) THEN RETURN.
     IF _h_win <> ghWin THEN
         ASSIGN _h_win = ghWin.
@@ -662,5 +664,5 @@ PROCEDURE chooseProcSettings:
 END PROCEDURE.
 
 PROCEDURE noop:
-    /* Só impede que os atalhos globais da janela tratem a tecla. */
+    /* Only keeps the window global shortcuts from handling the key. */
 END PROCEDURE.

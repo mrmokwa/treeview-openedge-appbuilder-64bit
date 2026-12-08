@@ -1,109 +1,123 @@
-# TreeView para AppBuilder 64-bit (Progress OpenEdge)
+# TreeView for AppBuilder 64-bit (Progress OpenEdge)
 
-No **AppBuilder 64-bit** do Progress OpenEdge, um arquivo de código (`.p`, `.i`) abre com uma **caixa cinza vazia**. O AppBuilder 32-bit mostrava ali uma árvore com as seções do programa. Este projeto traz essa árvore de volta para o 64-bit:
+In the **64-bit AppBuilder** of Progress OpenEdge, a code-only file (`.p`, `.i`) opens as an **empty gray box**. The 32-bit AppBuilder shows a tree with the program sections there instead. This project brings that tree back to 64-bit:
 
-- **Procedure Settings...** (abre o diálogo de propriedades do procedimento)
-- **Definitions** e **Main Block**
-- **Procedures** e **Functions**, agrupadas e com contagem
-- **Filtro** por nome, e **duplo clique** para abrir a seção no Section Editor
+- **Procedure Settings...** (opens the procedure properties dialog)
+- **Definitions** and **Main Block**
+- **Procedures** and **Functions**, grouped and counted
+- a **Filter** by name, and **double-click** to open a section in the Section Editor
 
-A árvore é feita em ABL puro, com um browse dinâmico, sem OCX. Ela é gravada dentro da biblioteca do próprio AppBuilder (`gui\adeuib.pl`), então **não depende de PROPATH**.
+The tree is plain ABL (a dynamic browse, no OCX, no .NET). It is written into the AppBuilder's own library (`gui\adeuib.pl`), so it **does not depend on PROPATH**.
 
-> Projeto independente, **não oficial**. Não é produto da Progress Software Corporation nem é suportado por ela. Progress, OpenEdge e AppBuilder são marcas da Progress Software Corporation.
+> Independent, **unofficial** project. It is not a product of Progress Software Corporation and is not supported by it. Progress, OpenEdge and AppBuilder are trademarks of Progress Software Corporation.
 
-## Compatibilidade
+## Compatibility
 
-| OpenEdge | Situação | Pasta |
+| OpenEdge | Status | Folder |
 |---|---|---|
-| 12.8 (64-bit) | Testado (12.8.12) | [`oe12.8/`](oe12.8) |
-| 13.x | Ainda não feito. Veja [docs/nova-versao-openedge.md](docs/nova-versao-openedge.md) | — |
+| 12.8 (64-bit) | Tested (12.8.12) | [`oe12.8/`](oe12.8) |
+| 13.x | Not done yet. See [docs/new-openedge-version.md](docs/new-openedge-version.md) | — |
 
-O código é derivado do fonte do AppBuilder **daquela versão**. Por isso cada versão do OpenEdge tem a sua pasta, e o instalador recusa outras versões. Depois de um service pack ou de uma nova versão do Progress, o TreeView pode parar de funcionar. Nesse caso, desinstale e instale de novo, ou gere uma versão nova.
+The code is derived from the AppBuilder source of **that exact version**. That is why each OpenEdge version has its own folder, and why the installer refuses other versions. After a Progress service pack or new release, TreeView may stop working. In that case, uninstall and install it again, or build a new version.
 
-## Instalação
+## Install
 
-1. Baixe o `TreeViewAB64-OE12.8-<versão>.msi` em [Releases](../../releases), ou gere o MSI você mesmo (veja abaixo).
-2. Feche o AppBuilder e todas as sessões do Progress (`prowin`).
-3. Abra o MSI e siga o assistente: boas-vindas, licença, pasta do Progress (sugerida automaticamente) e resumo.
+1. Download `TreeViewAB64-OE12.8-<version>.msi` from [Releases](../../releases), or build it yourself (see below).
+2. Close the AppBuilder and all Progress sessions (`prowin`).
+3. Run the MSI and follow the wizard: welcome, license, Progress folder (suggested automatically) and summary.
+
+The installer screens follow the Windows display language: Portuguese on Portuguese Windows, English otherwise. The screenshots below are the Portuguese version.
 
 | | | |
 |---|---|---|
-| ![Boas-vindas](docs/img/01-boas-vindas.png) | ![Licença](docs/img/02-licenca.png) | ![Pasta do Progress](docs/img/03-pasta-progress.png) |
-| ![Pronto para instalar](docs/img/04-pronto-para-instalar.png) | ![Concluído](docs/img/05-instalacao-concluida.png) | ![Aplicativos](docs/img/06-aplicativos-windows.png) |
+| ![Welcome](docs/img/01-boas-vindas.png) | ![License](docs/img/02-licenca.png) | ![Progress folder](docs/img/03-pasta-progress.png) |
+| ![Ready to install](docs/img/04-pronto-para-instalar.png) | ![Done](docs/img/05-instalacao-concluida.png) | ![Apps](docs/img/06-aplicativos-windows.png) |
 
-Instalação silenciosa:
+Silent install:
 
 ```bat
-msiexec /i TreeViewAB64-OE12.8-2.0.1.msi /qn PROGRESSDIR="C:\DLC128"
+msiexec /i TreeViewAB64-OE12.8-2.1.0.msi /qn PROGRESSDIR="C:\DLC128"
 ```
 
-O que a instalação faz:
+What the installation does:
 
-- guarda uma cópia de `<DLC>\gui\adeuib.pl` em `adeuib.pl.treeview-backup` e o `_rdwind.r` original;
-- troca `adeuib\_rdwind.r` e adiciona `adeuib\_tv64.r` dentro de `adeuib.pl`, usando `prolib`;
-- copia o fonte, a licença e o LEIAME para `C:\Program Files\TreeViewAB64`.
+- keeps a copy of `<DLC>\gui\adeuib.pl` as `adeuib.pl.treeview-backup`, plus the original `_rdwind.r`;
+- replaces `adeuib\_rdwind.r` and adds `adeuib\_tv64.r` inside `adeuib.pl`, using `prolib`;
+- copies the source, license and README to `C:\Program Files\TreeViewAB64`.
 
-Log: `%ProgramData%\TreeViewAB64\instalacao.log`.
+Log: `%ProgramData%\TreeViewAB64\install.log`.
 
-## Desinstalação
+## Uninstall
 
-Use **Configurações > Aplicativos > TreeView para AppBuilder 64-bit > Desinstalar** (ou `msiexec /x`). A desinstalação devolve o `_rdwind.r` original, retira o `_tv64.r` e apaga os backups e as pastas do programa.
+Use **Settings > Apps > TreeView for AppBuilder 64-bit > Uninstall**, or `msiexec /x`. It restores the original `_rdwind.r`, removes `_tv64.r` and deletes the backups and program folders.
 
 | | |
 |---|---|
-| ![Desinstalar](docs/img/07-desinstalar.png) | ![Desinstalação concluída](docs/img/08-desinstalacao-concluida.png) |
+| ![Uninstall](docs/img/07-desinstalar.png) | ![Uninstall complete](docs/img/08-desinstalacao-concluida.png) |
 
-Log: `%SystemRoot%\Temp\TreeViewAB64-desinstalacao.log`.
+Log: `%SystemRoot%\Temp\TreeViewAB64-uninstall.log`.
 
-## Instalação manual (sem MSI)
+## Manual install (no MSI)
 
-`oe12.8\instalar-manual.bat` compila o fonte (`compila.p`) e grava o resultado no `adeuib.pl`, com um menu de instalar, remover e status. Rode-o como administrador se a pasta do Progress for protegida. Ele usa a variável `DLC`, e o padrão é `C:\DLC128`.
+`oe12.8\install-manual.bat` compiles the source (`compile.p`) and writes the result into `adeuib.pl`. It has a menu with install, remove and status, or you can pass `install`, `remove` or `status` as an argument.
 
-## Estrutura do repositório
+- It uses the `DLC` variable (default `C:\DLC128`).
+- Run it as Administrator if the Progress folder is protected.
+
+## Repository layout
 
 ```
-oe12.8/                  código para o OpenEdge 12.8
-  src/adeuib/_tv64.p     a árvore (novo)
-  src/adeuib/_rdwind.p   _rdwind.p do AppBuilder 12.8 com o patch
-  src/adeuib/*.i, src/adecomm/*.i   includes do AppBuilder 12.8 (só para compilar)
-  _rdwind.diff           o patch aplicado ao _rdwind.p original
-  compila.p              compila os dois programas (precisa de -zn)
-  rcode/adeuib/*.r       r-code compilado no 12.8.12 (vai no MSI)
-  instalar-manual.bat    instalador sem MSI
-installer/               gerador do MSI (wixl, roda no Linux)
-  build.py               monta o MSI para uma versão: --oe 12.8 --versao 2.0.1
-  treeview.wxs.in        modelo do MSI
-  telas.js               custom actions (JScript) que chamam as telas
-  ps/setup.ps1           telas do assistente (PowerShell + WinForms)
-  files/                 treeview.cmd (grava no adeuib.pl), LEIAME, LICENCA
-  assets/                ícone (gerado por icon.py)
-docs/                    como funciona, como portar para outra versão, imagens
-tools/baixar-fonte-ade.sh  baixa o fonte do AppBuilder de uma versão
+oe12.8/                    code for OpenEdge 12.8
+  src/adeuib/_tv64.p       the tree (new)
+  src/adeuib/_rdwind.p     AppBuilder 12.8 _rdwind.p with the patch
+  src/adeuib/*.i, src/adecomm/*.i   AppBuilder 12.8 includes (to compile only)
+  _rdwind.diff             the patch applied to the original _rdwind.p
+  compile.p                compiles both programs (needs -zn)
+  rcode/adeuib/*.r         r-code compiled on 12.8.12 (goes into the MSI)
+  install-manual.bat       installer without MSI
+installer/                 MSI builder (wixl, runs on Linux)
+  build.py                 builds the MSI for one version: --oe 12.8 --version 2.1.0
+  treeview.wxs.in          MSI template
+  ui.js                    custom actions (JScript) that run the screens
+  ps/setup.ps1             wizard screens (PowerShell + WinForms)
+  lang/<code>.psd1         screen texts per language (en = fallback, pt)
+  files/                   treeview.cmd (writes into adeuib.pl), README/LEIAME, LICENSE/LICENCA
+  assets/                  icon (generated by icon.py)
+docs/                      how it works, porting to a new version, images
+tools/fetch-ade-source.sh  downloads the AppBuilder source of a version
 ```
 
-## Gerar o MSI
+## Build the MSI
 
-Num Linux com `wixl` (Debian/Ubuntu: `apt install wixl msitools`) e Python 3:
+On Linux with `wixl` (Debian/Ubuntu: `apt install wixl msitools`) and Python 3:
 
 ```sh
-python3 -I installer/build.py --oe 12.8 --versao 2.0.1
-# gera build/TreeViewAB64-OE12.8-2.0.1.msi
+python3 -I installer/build.py --oe 12.8 --version 2.1.0
+# -> build/TreeViewAB64-OE12.8-2.1.0.msi
 ```
 
-O MSI usa o r-code que já está em `oe12.8/rcode`. Se mudar o fonte, recompile no Windows, com o OpenEdge da mesma versão:
+The MSI uses the r-code already in `oe12.8/rcode`. If you change the source, recompile it on Windows with the same OpenEdge version:
 
 ```bat
-C:\DLC128\bin\prowin.exe -zn -p <repo>\oe12.8\compila.p -param <repo>\oe12.8
+C:\DLC128\bin\prowin.exe -zn -b -p <repo>\oe12.8\compile.p -param <repo>\oe12.8
 ```
 
-## Como funciona
+### Adding an installer language
 
-Veja [docs/como-funciona.md](docs/como-funciona.md).
+1. Copy `installer/lang/en.psd1` to `installer/lang/<code>.psd1`, where `<code>` is the two-letter Windows UI language code, e.g. `es`.
+2. Translate the texts.
+3. Optionally, add a translated license file and map it in `LICENSES` in `installer/build.py`.
 
-## Nova versão do OpenEdge (OE 13)
+Missing keys fall back to English.
 
-Veja o passo a passo em [docs/nova-versao-openedge.md](docs/nova-versao-openedge.md).
+## How it works
 
-## Licença
+See [docs/how-it-works.md](docs/how-it-works.md).
 
-Gratuito para todos: veja [LICENSE](LICENSE). Os arquivos do AppBuilder em `oe*/src` (incluindo o `_rdwind.p` modificado) vêm de [progress/ADE](https://github.com/progress/ADE) e seguem a [Licença Apache 2.0](LICENSE-Apache-2.0.txt); veja [NOTICE](NOTICE).
+## New OpenEdge version (OE 13)
+
+See the step-by-step guide in [docs/new-openedge-version.md](docs/new-openedge-version.md).
+
+## License
+
+Free for everyone: see [LICENSE](LICENSE). The AppBuilder files in `oe*/src`, including the modified `_rdwind.p`, come from [progress/ADE](https://github.com/progress/ADE) and are under the [Apache License 2.0](LICENSE-Apache-2.0.txt); see [NOTICE](NOTICE).

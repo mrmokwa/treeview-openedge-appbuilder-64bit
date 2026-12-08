@@ -4,7 +4,7 @@
 *.png    binary
 *.cmd    text eol=crlf
 *.bat    text eol=crlf
-# Fontes ABL em ISO-8859-1 (Latin-1), como o AppBuilder espera.
+# ABL sources are ISO-8859-1 (Latin-1), as the AppBuilder expects.
 *.p      text eol=crlf working-tree-encoding=ISO-8859-1
 *.i      text eol=crlf working-tree-encoding=ISO-8859-1
 *.w      text eol=crlf working-tree-encoding=ISO-8859-1
