@@ -2,7 +2,7 @@
 """Builds the TreeView for AppBuilder 64-bit MSI installer.
 
 Usage (Linux, with wixl / msitools):
-    python3 -I installer/build.py --oe 12.8 --version 2.1.3
+    python3 -I installer/build.py --oe 12.8 --version 2.1.4
 
 Reads the code from oe<version>/ (src, pre-compiled rcode, compile.p) and the
 templates in installer/, replaces the __OEVER__ / __PRODVER__ markers and
@@ -34,7 +34,7 @@ def fill(text, oe, ver):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--oe', default='12.8', help='OpenEdge version (folder oe<version>)')
-    ap.add_argument('--version', default='2.1.3', help='product (MSI) version')
+    ap.add_argument('--version', default='2.1.4', help='product (MSI) version')
     a = ap.parse_args()
     oe, ver = a.oe, a.version
     oe_dir = os.path.join(ROOT, 'oe' + oe)

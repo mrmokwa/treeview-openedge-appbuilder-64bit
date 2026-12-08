@@ -61,6 +61,11 @@ DEFINE VARIABLE gcRenNew    AS CHARACTER NO-UNDO.
 DEFINE VARIABLE gcRenSec    AS CHARACTER NO-UNDO.
 /* What the list was built from, to skip needless rebuilds. */
 DEFINE VARIABLE gcLastSig   AS LONGCHAR  NO-UNDO.
+/* The first fit (when the file is opened) enlarges a small saved window
+   to a comfortable size; later resizes respect the user. */
+DEFINE VARIABLE glFirstFit  AS LOGICAL   NO-UNDO INITIAL TRUE.
+&SCOPED-DEFINE INITIAL-WIDTH-P  340
+&SCOPED-DEFINE INITIAL-HEIGHT-P 460
 
 ON CLOSE OF THIS-PROCEDURE
     RUN destroyObject.
@@ -244,6 +249,15 @@ END PROCEDURE.
 
 PROCEDURE winResize:
     DEFINE INPUT PARAMETER p_hWindow AS HANDLE NO-UNDO.
+    IF glFirstFit AND VALID-HANDLE(ghWin) THEN DO:
+        glFirstFit = FALSE.
+        IF ghWin:WIDTH-P < {&INITIAL-WIDTH-P} THEN
+            ghWin:WIDTH-P = {&INITIAL-WIDTH-P} NO-ERROR.
+        IF ghWin:HEIGHT-P < {&INITIAL-HEIGHT-P} THEN
+            ghWin:HEIGHT-P = MAX(MIN({&INITIAL-HEIGHT-P},
+                                     SESSION:WORK-AREA-HEIGHT-PIXELS - ghWin:Y - 60),
+                                 ghWin:HEIGHT-P) NO-ERROR.
+    END.
     RUN layoutWidgets.
 END PROCEDURE.
 
